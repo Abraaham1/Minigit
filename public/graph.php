@@ -64,7 +64,7 @@ $pos = array();        // commit => array(lane, row)
 $route = array();      // "child>parent" => lane the line travels down
 $max_lane = 0;
 
-function lane_waiting_for($lanes, $hash)
+function lane_waiting_for(array $lanes, string $hash)
 {
     foreach ($lanes as $l => $expected) {
         if ($expected === $hash) {
@@ -73,7 +73,7 @@ function lane_waiting_for($lanes, $hash)
     }
     return null;
 }
-function free_lane(&$lanes)
+function free_lane(array &$lanes)
 {
     foreach ($lanes as $l => $expected) {
         if ($expected === null) {
@@ -136,11 +136,11 @@ $height = 30 + count($order) * $RH;
 $width = $x0 + 620;
 $palette = array('#2457D6', '#C2410C', '#15803D', '#7C3AED', '#B45309', '#0E7490', '#BE185D', '#4D7C0F');
 
-function lx($lane, $LS)
+function lx(int $lane, int $LS)
 {
     return 20 + $lane * $LS;
 }
-function ry($row, $RH)
+function ry(int $row, int $RH)
 {
     return 28 + $row * $RH;
 }
@@ -222,18 +222,21 @@ $bodyClass = 'app';
 require __DIR__ . '/../includes/header.php';
 ?>
 <main class="page wide">
-  <?php repo_header($repo, 'graph', $repo['default_branch']); ?>
+    <?php repo_header($repo, 'graph', $repo['default_branch']); ?>
 
-  <?php if ($total == 0): ?>
-    <div class="empty"><p class="empty-title">No commits yet</p><p>The graph appears after the first commit.</p></div>
-  <?php else: ?>
-    <p class="sub">Every commit of every branch. Each line is a branch of history; a hollow dot is a merge commit.
-       <?php if ($total > 300): ?>Showing the newest 300 of <?= (int)$total ?> commits.<?php endif; ?></p>
-    <div class="graph-wrap">
-      <svg xmlns="http://www.w3.org/2000/svg" width="<?= (int)$width ?>" height="<?= (int)$height ?>"
-           viewBox="0 0 <?= (int)$width ?> <?= (int)$height ?>" role="img" aria-label="Commit graph"
-           font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif"><?= $svg ?></svg>
-    </div>
-  <?php endif; ?>
+    <?php if ($total == 0): ?>
+        <div class="empty">
+            <p class="empty-title">No commits yet</p>
+            <p>The graph appears after the first commit.</p>
+        </div>
+    <?php else: ?>
+        <p class="sub">Every commit of every branch. Each line is a branch of history; a hollow dot is a merge commit.
+            <?php if ($total > 300): ?>Showing the newest 300 of <?= (int)$total ?> commits.<?php endif; ?></p>
+        <div class="graph-wrap">
+            <svg xmlns="http://www.w3.org/2000/svg" width="<?= (int)$width ?>" height="<?= (int)$height ?>"
+                viewBox="0 0 <?= (int)$width ?> <?= (int)$height ?>" role="img" aria-label="Commit graph"
+                font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif"><?= $svg ?></svg>
+        </div>
+    <?php endif; ?>
 </main>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

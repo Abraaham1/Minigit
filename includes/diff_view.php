@@ -5,7 +5,7 @@
  * $files: list of entries from make_file_diff().
  * $with_checkbox: when true, each file has a checkbox (selected[]) for the review page.
  */
-function render_file_diffs($files, $with_checkbox = false)
+function render_file_diffs(array $files, bool $with_checkbox = false)
 {
     foreach ($files as $f) {
         echo '<section class="filediff">';

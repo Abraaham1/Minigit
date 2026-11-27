@@ -8,13 +8,13 @@ if (!defined('APP_NAME')) {
 }
 
 /** Escape text for safe output in HTML (prevents XSS). */
-function e($value)
+function e(mixed $value)
 {
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
 }
 
 /** Read a POST field as text ('' if missing or not a string). */
-function post_str($key, $trim = true)
+function post_str(string $key, bool $trim = true)
 {
     if (!isset($_POST[$key]) || !is_string($_POST[$key])) {
         return '';
@@ -23,7 +23,7 @@ function post_str($key, $trim = true)
 }
 
 /** Read a GET field as trimmed text ('' if missing). */
-function get_str($key)
+function get_str(string $key)
 {
     if (!isset($_GET[$key]) || !is_string($_GET[$key])) {
         return '';
@@ -32,7 +32,7 @@ function get_str($key)
 }
 
 /** Length in characters (not bytes); works even if the mbstring extension is missing. */
-function text_length($s)
+function text_length(string $s)
 {
     if (function_exists('mb_strlen')) {
         return mb_strlen($s, 'UTF-8');
@@ -40,7 +40,7 @@ function text_length($s)
     return (int)preg_match_all('/./us', $s);
 }
 
-function redirect($url)
+function redirect(string $url)
 {
     header('Location: ' . $url);
     exit;   // always stop the script after a redirect
@@ -71,7 +71,7 @@ function csrf_valid()
 
 /* ---------- one-time messages shown after a redirect ---------- */
 
-function flash_set($type, $message)
+function flash_set(string $type, string $message)
 {
     $_SESSION['flash'] = array('type' => $type, 'message' => $message);
 }

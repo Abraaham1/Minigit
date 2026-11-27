@@ -13,7 +13,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 define('MAX_FILE_BYTES', 2 * 1024 * 1024);
 
 /** Check the branch the user wants to change. Returns the branch name to use. */
-function writable_branch($conn, $repo, $branch)
+function writable_branch(mysqli $conn, array $repo, string $branch)
 {
     $refs = list_refs($conn, (int)$repo['id']);
     if (count($refs) == 0) {
@@ -25,7 +25,7 @@ function writable_branch($conn, $repo, $branch)
     return $branch;
 }
 
-function json_out($data, $code = 200)
+function json_out(array $data, int $code = 200)
 {
     http_response_code($code);
     header('Content-Type: application/json');
@@ -126,7 +126,6 @@ try {
         }
         stage_save($id, $branch, $stage);
         redirect(url_to('changes.php', array('repo' => $id, 'branch' => $branch)));
-
     } elseif ($action === 'delete') {
         $path = clean_path(post_str('path'));
         if ($path === false || $path === '') {
@@ -135,12 +134,10 @@ try {
         $stage['items'][$path] = array('op' => 'delete');
         stage_save($id, $branch, $stage);
         redirect(url_to('changes.php', array('repo' => $id, 'branch' => $branch)));
-
     } elseif ($action === 'discard') {
         stage_clear($id, $branch);
         flash_set('ok', 'The waiting changes were discarded.');
         redirect(url_to('repo.php', array('repo' => $id, 'ref' => $branch)));
-
     } else {
         throw new UserError('Unknown action.');
     }

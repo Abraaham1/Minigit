@@ -3,7 +3,7 @@
 // These are plain functions with no database access, so they are easy to test.
 
 /** Split text into an array of lines (handles \r\n, ignores one final newline). */
-function split_lines($text)
+function split_lines(string $text)
 {
     $text = str_replace("\r\n", "\n", $text);
     $text = str_replace("\r", "\n", $text);
@@ -18,7 +18,7 @@ function split_lines($text)
 }
 
 /** True if the data looks like a binary file (contains a NUL byte). */
-function is_binary($data)
+function is_binary(string $data)
 {
     return strpos(substr($data, 0, 8000), "\0") !== false;
 }
@@ -27,7 +27,7 @@ function is_binary($data)
  * Compare two arrays of lines.
  * Returns a list of operations: array('t' => '=' | '+' | '-', 'text' => line, 'a' => old line no, 'b' => new line no)
  */
-function diff_lines($a, $b)
+function diff_lines(array $a, array $b)
 {
     $n = count($a);
     $m = count($b);
@@ -62,21 +62,25 @@ function diff_lines($a, $b)
     $ib = 0;
     foreach ($ops as $k => $op) {
         if ($op['t'] === '=') {
-            $ia++; $ib++;
-            $ops[$k]['a'] = $ia; $ops[$k]['b'] = $ib;
+            $ia++;
+            $ib++;
+            $ops[$k]['a'] = $ia;
+            $ops[$k]['b'] = $ib;
         } elseif ($op['t'] === '-') {
             $ia++;
-            $ops[$k]['a'] = $ia; $ops[$k]['b'] = 0;
+            $ops[$k]['a'] = $ia;
+            $ops[$k]['b'] = 0;
         } else {
             $ib++;
-            $ops[$k]['a'] = 0; $ops[$k]['b'] = $ib;
+            $ops[$k]['a'] = 0;
+            $ops[$k]['b'] = $ib;
         }
     }
     return $ops;
 }
 
 /** Longest common subsequence on the changed middle part. */
-function diff_middle($a, $b)
+function diff_middle(array $a, array $b)
 {
     $n = count($a);
     $m = count($b);
@@ -114,7 +118,8 @@ function diff_middle($a, $b)
     while ($i < $n && $j < $m) {
         if ($a[$i] === $b[$j]) {
             $ops[] = array('t' => '=', 'text' => $a[$i]);
-            $i++; $j++;
+            $i++;
+            $j++;
         } elseif ($dp[$i + 1][$j] >= $dp[$i][$j + 1]) {
             $ops[] = array('t' => '-', 'text' => $a[$i]);
             $i++;
@@ -135,7 +140,7 @@ function diff_middle($a, $b)
 }
 
 /** Keep only the changed lines plus $ctx lines around them; replace the rest by a '~' row. */
-function fold_context($ops, $ctx)
+function fold_context(array $ops, int $ctx)
 {
     $n = count($ops);
     $keep = array_fill(0, $n, false);
@@ -168,7 +173,7 @@ function fold_context($ops, $ctx)
 }
 
 /** Count added and removed lines. */
-function diff_stats($ops)
+function diff_stats(array $ops)
 {
     $added = 0;
     $removed = 0;
@@ -186,7 +191,7 @@ function diff_stats($ops)
  * Turn a diff into "hunks": each hunk says "base lines [bs, be) were replaced by these lines".
  * An insertion has bs == be.
  */
-function change_hunks($base, $other)
+function change_hunks(array $base, array $other)
 {
     $ops = diff_lines($base, $other);
     $hunks = array();
@@ -219,7 +224,7 @@ function change_hunks($base, $other)
 }
 
 /** The lines one side produces for the base region [s, e) after applying its hunks. */
-function side_text($base, $hunks, $s, $e)
+function side_text(array $base, array $hunks, int $s, int $e)
 {
     $res = array();
     $p = $s;
@@ -246,7 +251,7 @@ function side_text($base, $hunks, $s, $e)
  * Changes that do not overlap are combined. Overlapping different changes become conflict markers.
  * Returns array('lines' => merged lines, 'conflicts' => number of conflicts).
  */
-function merge3($base, $ours, $theirs, $our_label, $their_label)
+function merge3(array $base, array $ours, array $theirs, string $our_label, string $their_label)
 {
     $ho = change_hunks($base, $ours);
     $ht = change_hunks($base, $theirs);
@@ -304,9 +309,13 @@ function merge3($base, $ours, $theirs, $our_label, $their_label)
         } else {
             $conflicts++;
             $chosen = array('<<<<<<< ' . $our_label);
-            foreach ($mine as $line) { $chosen[] = $line; }
+            foreach ($mine as $line) {
+                $chosen[] = $line;
+            }
             $chosen[] = '=======';
-            foreach ($other as $line) { $chosen[] = $line; }
+            foreach ($other as $line) {
+                $chosen[] = $line;
+            }
             $chosen[] = '>>>>>>> ' . $their_label;
         }
         foreach ($chosen as $line) {
@@ -323,7 +332,7 @@ function merge3($base, $ours, $theirs, $our_label, $their_label)
 }
 
 /** Three way merge of whole texts. Returns array('text' => merged text, 'conflicts' => n). */
-function merge_text($base, $ours, $theirs, $our_label, $their_label)
+function merge_text(string $base, string $ours, string $theirs, string $our_label, string $their_label)
 {
     $r = merge3(split_lines($base), split_lines($ours), split_lines($theirs), $our_label, $their_label);
     $text = implode("\n", $r['lines']);
@@ -334,7 +343,7 @@ function merge_text($base, $ours, $theirs, $our_label, $their_label)
 }
 
 /** True if text still contains conflict marker lines. */
-function has_conflict_markers($text)
+function has_conflict_markers(string $text)
 {
     return preg_match('/^(<<<<<<< |=======$|>>>>>>> )/m', str_replace("\r\n", "\n", $text)) === 1;
 }

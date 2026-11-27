@@ -4,7 +4,7 @@
 
 /* ---------- tiny database helpers (prepared statements) ---------- */
 
-function db_query($conn, $sql, $types = '', $params = array())
+function db_query(mysqli $conn, string $sql, string $types = '', array $params = array())
 {
     $stmt = $conn->prepare($sql);
     if ($types !== '') {
@@ -15,7 +15,7 @@ function db_query($conn, $sql, $types = '', $params = array())
 }
 
 /** Run a SELECT and return all rows. */
-function db_rows($conn, $sql, $types = '', $params = array())
+function db_rows(mysqli $conn, string $sql, string $types = '', array $params = array())
 {
     $stmt = db_query($conn, $sql, $types, $params);
     $res = $stmt->get_result();
@@ -28,14 +28,14 @@ function db_rows($conn, $sql, $types = '', $params = array())
 }
 
 /** Run a SELECT and return the first row (or null). */
-function db_row($conn, $sql, $types = '', $params = array())
+function db_row(mysqli $conn, string $sql, string $types = '', array $params = array())
 {
     $rows = db_rows($conn, $sql, $types, $params);
     return count($rows) > 0 ? $rows[0] : null;
 }
 
 /** Run INSERT/UPDATE/DELETE and return the number of affected rows. */
-function db_run($conn, $sql, $types = '', $params = array())
+function db_run(mysqli $conn, string $sql, string $types = '', array $params = array())
 {
     $stmt = db_query($conn, $sql, $types, $params);
     $n = $stmt->affected_rows;
@@ -45,27 +45,31 @@ function db_run($conn, $sql, $types = '', $params = array())
 
 /* ---------- blobs: file contents ---------- */
 
-function hash_blob($content)
+function hash_blob(string $content)
 {
     return sha1('blob ' . strlen($content) . "\0" . $content);
 }
 
 /** Save file content (if it is not already saved) and return its hash. */
-function store_blob($conn, $repo_id, $content)
+function store_blob(mysqli $conn, int $repo_id, string $content)
 {
     $hash = hash_blob($content);
-    db_run($conn, 'INSERT IGNORE INTO blobs (repo_id, hash, content, size) VALUES (?, ?, ?, ?)',
-        'issi', array($repo_id, $hash, $content, strlen($content)));
+    db_run(
+        $conn,
+        'INSERT IGNORE INTO blobs (repo_id, hash, content, size) VALUES (?, ?, ?, ?)',
+        'issi',
+        array($repo_id, $hash, $content, strlen($content))
+    );
     return $hash;
 }
 
-function read_blob($conn, $repo_id, $hash)
+function read_blob(mysqli $conn, int $repo_id, string $hash)
 {
     $r = db_row($conn, 'SELECT content FROM blobs WHERE repo_id = ? AND hash = ?', 'is', array($repo_id, $hash));
     return $r ? $r['content'] : null;
 }
 
-function blob_size($conn, $repo_id, $hash)
+function blob_size(mysqli $conn, int $repo_id, string $hash)
 {
     $r = db_row($conn, 'SELECT size FROM blobs WHERE repo_id = ? AND hash = ?', 'is', array($repo_id, $hash));
     return $r ? (int)$r['size'] : 0;
@@ -77,9 +81,9 @@ function blob_size($conn, $repo_id, $hash)
  * Save a folder. $entries is a list of array('name', 'type' => 'blob'|'tree', 'hash', 'mode').
  * The folder hash depends on its entries, so a changed file changes every folder above it.
  */
-function store_tree($conn, $repo_id, $entries)
+function store_tree(mysqli $conn, int $repo_id, array $entries)
 {
-    usort($entries, function ($x, $y) {
+    usort($entries, function (array $x, array $y) {
         return strcmp($x['name'], $y['name']);
     });
     $body = '';
@@ -91,25 +95,31 @@ function store_tree($conn, $repo_id, $entries)
     $new = db_run($conn, 'INSERT IGNORE INTO trees (repo_id, hash) VALUES (?, ?)', 'is', array($repo_id, $hash));
     if ($new > 0) {   // only write the entries the first time we see this folder
         foreach ($entries as $en) {
-            db_run($conn,
+            db_run(
+                $conn,
                 'INSERT IGNORE INTO tree_entries (repo_id, tree_hash, name, mode, type, object_hash) VALUES (?, ?, ?, ?, ?, ?)',
-                'isssss', array($repo_id, $hash, $en['name'], $en['mode'], $en['type'], $en['hash']));
+                'isssss',
+                array($repo_id, $hash, $en['name'], $en['mode'], $en['type'], $en['hash'])
+            );
         }
     }
     return $hash;
 }
 
 /** Entries of a folder as a map: name => array(name, mode, type, object_hash). */
-function read_tree($conn, $repo_id, $hash)
+function read_tree(mysqli $conn, int $repo_id, string $hash)
 {
     static $cache = array();
     $key = $repo_id . ':' . $hash;
     if (isset($cache[$key])) {
         return $cache[$key];
     }
-    $rows = db_rows($conn,
+    $rows = db_rows(
+        $conn,
         'SELECT name, mode, type, object_hash FROM tree_entries WHERE repo_id = ? AND tree_hash = ?',
-        'is', array($repo_id, $hash));
+        'is',
+        array($repo_id, $hash)
+    );
     $map = array();
     foreach ($rows as $r) {
         $map[$r['name']] = $r;
@@ -119,7 +129,7 @@ function read_tree($conn, $repo_id, $hash)
 }
 
 /** Build all folders from a flat list (path => blob hash). Returns the hash of the root folder. */
-function build_tree($conn, $repo_id, $files)
+function build_tree(mysqli $conn, int $repo_id, array $files)
 {
     $root = array();
     foreach ($files as $path => $hash) {
@@ -138,14 +148,18 @@ function build_tree($conn, $repo_id, $files)
     return write_tree_node($conn, $repo_id, $root);
 }
 
-function write_tree_node($conn, $repo_id, $node)
+function write_tree_node(mysqli $conn, int $repo_id, array $node)
 {
     $entries = array();
     foreach ($node as $key => $val) {
         $name = substr($key, 2);
         if (substr($key, 0, 2) === 'd:') {
-            $entries[] = array('name' => $name, 'type' => 'tree', 'mode' => '040000',
-                'hash' => write_tree_node($conn, $repo_id, $val));
+            $entries[] = array(
+                'name' => $name,
+                'type' => 'tree',
+                'mode' => '040000',
+                'hash' => write_tree_node($conn, $repo_id, $val)
+            );
         } else {
             $entries[] = array('name' => $name, 'type' => 'blob', 'mode' => '100644', 'hash' => $val);
         }
@@ -154,7 +168,7 @@ function write_tree_node($conn, $repo_id, $node)
 }
 
 /** All files under a folder as a flat map: path => blob hash. */
-function flatten_tree($conn, $repo_id, $tree_hash, $prefix = '')
+function flatten_tree(mysqli $conn, int $repo_id, ?string $tree_hash, string $prefix = '')
 {
     $files = array();
     if ($tree_hash === null) {
@@ -171,7 +185,7 @@ function flatten_tree($conn, $repo_id, $tree_hash, $prefix = '')
 }
 
 /** Follow a path ("src/css") down from a root folder. Returns array(type, hash) or null. */
-function tree_at_path($conn, $repo_id, $root_hash, $path)
+function tree_at_path(mysqli $conn, int $repo_id, ?string $root_hash, string $path)
 {
     if ($path === '') {
         return array('type' => 'tree', 'hash' => $root_hash);
@@ -194,7 +208,7 @@ function tree_at_path($conn, $repo_id, $root_hash, $path)
  * Compare two folders. Whole folders with the same hash are skipped without looking inside.
  * Fills $out with array('path', 'status' => added|modified|deleted, 'old' => blob hash, 'new' => blob hash).
  */
-function diff_trees($conn, $repo_id, $a, $b, $prefix, &$out)
+function diff_trees(mysqli $conn, int $repo_id, ?string $a, ?string $b, string $prefix, array &$out)
 {
     if ($a === $b) {
         return;   // same hash means identical content
@@ -216,8 +230,14 @@ function diff_trees($conn, $repo_id, $a, $b, $prefix, &$out)
         $path = $prefix . $name;
 
         if ($xt === 'tree' || $yt === 'tree') {
-            diff_trees($conn, $repo_id, $xt === 'tree' ? $x['object_hash'] : null,
-                $yt === 'tree' ? $y['object_hash'] : null, $path . '/', $out);
+            diff_trees(
+                $conn,
+                $repo_id,
+                $xt === 'tree' ? $x['object_hash'] : null,
+                $yt === 'tree' ? $y['object_hash'] : null,
+                $path . '/',
+                $out
+            );
             if ($xt === 'blob') {
                 $out[] = array('path' => $path, 'status' => 'deleted', 'old' => $x['object_hash'], 'new' => null);
             }
@@ -237,7 +257,7 @@ function diff_trees($conn, $repo_id, $a, $b, $prefix, &$out)
 /* ---------- commits ---------- */
 
 /** Save a commit. $parents is a list of commit hashes (0 = first commit, 2 = merge). */
-function store_commit($conn, $repo_id, $tree_hash, $author_id, $message, $parents, $ts)
+function store_commit(mysqli $conn, int $repo_id, string $tree_hash, int $author_id, string $message, array $parents, int $ts)
 {
     $body = 'tree ' . $tree_hash . "\n";
     foreach ($parents as $p) {
@@ -246,46 +266,63 @@ function store_commit($conn, $repo_id, $tree_hash, $author_id, $message, $parent
     $body .= 'author ' . $author_id . ' ' . $ts . "\n\n" . $message;
     $hash = sha1('commit ' . strlen($body) . "\0" . $body);
 
-    db_run($conn,
+    db_run(
+        $conn,
         'INSERT INTO commits (repo_id, hash, tree_hash, author_id, message, created_at) VALUES (?, ?, ?, ?, ?, FROM_UNIXTIME(?))',
-        'issisi', array($repo_id, $hash, $tree_hash, $author_id, $message, $ts));
+        'issisi',
+        array($repo_id, $hash, $tree_hash, $author_id, $message, $ts)
+    );
     $order = 0;
     foreach ($parents as $p) {
-        db_run($conn, 'INSERT INTO commit_parents (repo_id, commit_hash, parent_hash, ord) VALUES (?, ?, ?, ?)',
-            'issi', array($repo_id, $hash, $p, $order));
+        db_run(
+            $conn,
+            'INSERT INTO commit_parents (repo_id, commit_hash, parent_hash, ord) VALUES (?, ?, ?, ?)',
+            'issi',
+            array($repo_id, $hash, $p, $order)
+        );
         $order++;
     }
     return $hash;
 }
 
-function read_commit($conn, $repo_id, $hash)
+function read_commit(mysqli $conn, int $repo_id, string $hash)
 {
-    return db_row($conn,
+    return db_row(
+        $conn,
         'SELECT c.hash, c.tree_hash, c.author_id, c.message, UNIX_TIMESTAMP(c.created_at) AS ts, u.name AS author_name
            FROM commits c JOIN users u ON u.id = c.author_id
           WHERE c.repo_id = ? AND c.hash = ?',
-        'is', array($repo_id, $hash));
+        'is',
+        array($repo_id, $hash)
+    );
 }
 
 /** Find a commit from a full hash or a short prefix (at least 4 characters). */
-function find_commit($conn, $repo_id, $prefix)
+function find_commit(mysqli $conn, int $repo_id, string $prefix)
 {
     if (!preg_match('/^[0-9a-f]{4,40}$/', $prefix)) {
         return null;
     }
-    $rows = db_rows($conn, 'SELECT hash FROM commits WHERE repo_id = ? AND hash LIKE ? LIMIT 2',
-        'is', array($repo_id, $prefix . '%'));
+    $rows = db_rows(
+        $conn,
+        'SELECT hash FROM commits WHERE repo_id = ? AND hash LIKE ? LIMIT 2',
+        'is',
+        array($repo_id, $prefix . '%')
+    );
     return count($rows) === 1 ? $rows[0]['hash'] : null;
 }
 
 /** Every commit of the repository, newest first. */
-function all_commits($conn, $repo_id)
+function all_commits(mysqli $conn, int $repo_id)
 {
-    $rows = db_rows($conn,
+    $rows = db_rows(
+        $conn,
         'SELECT c.hash, c.tree_hash, c.message, UNIX_TIMESTAMP(c.created_at) AS ts, u.name AS author_name
            FROM commits c JOIN users u ON u.id = c.author_id
           WHERE c.repo_id = ? ORDER BY c.created_at DESC, c.hash LIMIT 2000',
-        'i', array($repo_id));
+        'i',
+        array($repo_id)
+    );
     $map = array();
     foreach ($rows as $r) {
         $map[$r['hash']] = $r;
@@ -294,15 +331,18 @@ function all_commits($conn, $repo_id)
 }
 
 /** Map: commit hash => list of parent hashes (first parent first). */
-function parent_map($conn, $repo_id)
+function parent_map(mysqli $conn, int $repo_id)
 {
     $map = array();
     foreach (db_rows($conn, 'SELECT hash FROM commits WHERE repo_id = ?', 'i', array($repo_id)) as $r) {
         $map[$r['hash']] = array();
     }
-    $rows = db_rows($conn,
+    $rows = db_rows(
+        $conn,
         'SELECT commit_hash, parent_hash FROM commit_parents WHERE repo_id = ? ORDER BY commit_hash, ord',
-        'i', array($repo_id));
+        'i',
+        array($repo_id)
+    );
     foreach ($rows as $r) {
         $map[$r['commit_hash']][] = $r['parent_hash'];
     }
@@ -310,7 +350,7 @@ function parent_map($conn, $repo_id)
 }
 
 /** The commit itself and every commit before it: set of hashes. */
-function ancestors($parents, $start)
+function ancestors(array $parents, string $start)
 {
     $seen = array($start => true);
     $stack = array($start);
@@ -330,7 +370,7 @@ function ancestors($parents, $start)
 }
 
 /** Nearest commit that both $a and $b descend from (the merge base), or null. */
-function merge_base($parents, $a, $b)
+function merge_base(array $parents, string $a, string $b)
 {
     $anc = ancestors($parents, $a);
     $queue = array($b);
@@ -352,27 +392,30 @@ function merge_base($parents, $a, $b)
 
 /* ---------- refs: branches ---------- */
 
-function get_ref($conn, $repo_id, $name)
+function get_ref(mysqli $conn, int $repo_id, string $name)
 {
     $r = db_row($conn, 'SELECT commit_hash FROM refs WHERE repo_id = ? AND name = ?', 'is', array($repo_id, $name));
     return $r ? $r['commit_hash'] : null;
 }
 
 /** Create the branch or move it to another commit. */
-function set_ref($conn, $repo_id, $name, $hash)
+function set_ref(mysqli $conn, int $repo_id, string $name, string $hash)
 {
-    db_run($conn,
+    db_run(
+        $conn,
         'INSERT INTO refs (repo_id, name, commit_hash) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE commit_hash = ?',
-        'isss', array($repo_id, $name, $hash, $hash));
+        'isss',
+        array($repo_id, $name, $hash, $hash)
+    );
 }
 
-function delete_ref($conn, $repo_id, $name)
+function delete_ref(mysqli $conn, int $repo_id, string $name)
 {
     return db_run($conn, 'DELETE FROM refs WHERE repo_id = ? AND name = ?', 'is', array($repo_id, $name));
 }
 
 /** All branches: name => commit hash. */
-function list_refs($conn, $repo_id)
+function list_refs(mysqli $conn, int $repo_id)
 {
     $out = array();
     foreach (db_rows($conn, 'SELECT name, commit_hash FROM refs WHERE repo_id = ? ORDER BY name', 'i', array($repo_id)) as $r) {
@@ -382,7 +425,7 @@ function list_refs($conn, $repo_id)
 }
 
 /** A branch name or a (short) commit hash. Returns array('hash', 'is_branch') or null. */
-function resolve_ref($conn, $repo_id, $ref)
+function resolve_ref(mysqli $conn, int $repo_id, string $ref)
 {
     $h = get_ref($conn, $repo_id, $ref);
     if ($h !== null) {

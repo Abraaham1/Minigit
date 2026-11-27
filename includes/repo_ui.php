@@ -1,22 +1,22 @@
 <?php
 // Helpers for the repository pages: header, tabs, branch selector, formatting.
 
-function url_to($page, $params = array())
+function url_to(string $page, array $params = array())
 {
     return $page . (count($params) > 0 ? '?' . http_build_query($params) : '');
 }
 
-function short_hash($hash)
+function short_hash(string $hash)
 {
     return substr($hash, 0, 7);
 }
 
-function fmt_time($ts)
+function fmt_time(int $ts)
 {
     return date('j M Y, g:i a', (int)$ts);
 }
 
-function human_size($bytes)
+function human_size(int $bytes)
 {
     if ($bytes < 1024) {
         return $bytes . ' B';
@@ -28,7 +28,7 @@ function human_size($bytes)
 }
 
 /** Show a simple message page and stop (used for "not found" and similar). */
-function stop_with_message($code, $title, $message)
+function stop_with_message(int $code, string $title, string $message)
 {
     http_response_code($code);
     $pageTitle = $title;
@@ -41,7 +41,7 @@ function stop_with_message($code, $title, $message)
 }
 
 /** Load the repository named in ?repo= (or the POST field), only if it belongs to the logged in user. */
-function require_repo($conn)
+function require_repo(mysqli $conn)
 {
     $id = 0;
     if (isset($_POST['repo'])) {
@@ -57,7 +57,7 @@ function require_repo($conn)
 }
 
 /** Repository title and tabs. $active is one of: code, commits, branches, graph, compare, settings. */
-function repo_header($repo, $active, $ref)
+function repo_header(array $repo, string $active, string $ref)
 {
     $id = (int)$repo['id'];
     $tabs = array(
@@ -81,7 +81,7 @@ function repo_header($repo, $active, $ref)
 }
 
 /** A small form with a branch dropdown that reloads the page when changed. */
-function branch_select($action, $repo, $refs, $current, $hidden = array())
+function branch_select(string $action, array $repo, array $refs, string $current, array $hidden = array())
 {
     echo '<form method="get" action="' . e($action) . '" class="branch-select">';
     echo '<input type="hidden" name="repo" value="' . (int)$repo['id'] . '">';
@@ -105,7 +105,7 @@ function branch_select($action, $repo, $refs, $current, $hidden = array())
 }
 
 /** Breadcrumb links for a path inside the repository. */
-function breadcrumbs($repo, $ref, $path)
+function breadcrumbs(array $repo, string $ref, string $path)
 {
     $id = (int)$repo['id'];
     echo '<p class="crumbs"><a href="' . e(url_to('repo.php', array('repo' => $id, 'ref' => $ref))) . '">' . e($repo['name']) . '</a>';

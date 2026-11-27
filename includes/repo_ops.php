@@ -3,18 +3,16 @@
 // They use the diff functions (diff.php) and the object store (objects.php).
 
 // An error whose message is safe to show to the user
-class UserError extends Exception
-{
-}
+class UserError extends Exception {}
 
 /* ---------- names and paths ---------- */
 
-function valid_repo_name($name)
+function valid_repo_name(string $name)
 {
     return preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/', $name) === 1;
 }
 
-function valid_branch_name($name)
+function valid_branch_name(string $name)
 {
     if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9._\/-]{0,98}$/', $name)) {
         return false;
@@ -29,7 +27,7 @@ function valid_branch_name($name)
 }
 
 /** Clean a file path typed by a user. Returns the cleaned path, '' for the root, or false if unsafe. */
-function clean_path($p)
+function clean_path(string $p)
 {
     $p = str_replace('\\', '/', trim($p));
     $p = trim($p, '/');
@@ -54,7 +52,7 @@ function clean_path($p)
 }
 
 /** A file and a folder cannot have the same path. Returns an error text or ''. */
-function path_conflict($files)
+function path_conflict(array $files)
 {
     foreach ($files as $path => $hash) {
         $parts = explode('/', (string)$path);
@@ -72,16 +70,19 @@ function path_conflict($files)
 /* ---------- repositories ---------- */
 
 /** The repository, only if it belongs to this user. */
-function user_repo($conn, $repo_id, $user_id)
+function user_repo(mysqli $conn, int $repo_id, int $user_id)
 {
-    return db_row($conn,
+    return db_row(
+        $conn,
         'SELECT id, owner_id, name, description, default_branch, UNIX_TIMESTAMP(created_at) AS ts
            FROM repos WHERE id = ? AND owner_id = ?',
-        'ii', array($repo_id, $user_id));
+        'ii',
+        array($repo_id, $user_id)
+    );
 }
 
 /** Create a repository. Returns the new id. Throws UserError for bad input. */
-function create_repo($conn, $owner_id, $name, $description)
+function create_repo(mysqli $conn, int $owner_id, string $name, string $description)
 {
     if (!valid_repo_name($name)) {
         throw new UserError('Use 1 to 100 letters, numbers, dots, dashes or underscores, starting with a letter or number.');
@@ -94,8 +95,12 @@ function create_repo($conn, $owner_id, $name, $description)
         throw new UserError('You already have a repository with that name.');
     }
     try {
-        db_run($conn, 'INSERT INTO repos (owner_id, name, description, default_branch) VALUES (?, ?, ?, ?)',
-            'isss', array($owner_id, $name, $description === '' ? null : $description, 'main'));
+        db_run(
+            $conn,
+            'INSERT INTO repos (owner_id, name, description, default_branch) VALUES (?, ?, ?, ?)',
+            'isss',
+            array($owner_id, $name, $description === '' ? null : $description, 'main')
+        );
     } catch (mysqli_sql_exception $ex) {
         if ((int)$ex->getCode() === 1062) {
             throw new UserError('You already have a repository with that name.');
@@ -105,20 +110,20 @@ function create_repo($conn, $owner_id, $name, $description)
     return (int)$conn->insert_id;
 }
 
-function delete_repo($conn, $repo_id, $owner_id)
+function delete_repo(mysqli $conn, int $repo_id, int $owner_id)
 {
     // Foreign keys with ON DELETE CASCADE remove blobs, trees, commits and branches too
     return db_run($conn, 'DELETE FROM repos WHERE id = ? AND owner_id = ?', 'ii', array($repo_id, $owner_id));
 }
 
 /** Lock the repository row so two commits or merges cannot run at the same time. */
-function lock_repo($conn, $repo_id)
+function lock_repo(mysqli $conn, int $repo_id)
 {
     db_row($conn, 'SELECT id FROM repos WHERE id = ? FOR UPDATE', 'i', array($repo_id));
 }
 
 /** Flat file map (path => blob hash) of a commit. A null commit means an empty project. */
-function files_at_commit($conn, $repo_id, $commit_hash)
+function files_at_commit(mysqli $conn, int $repo_id, ?string $commit_hash)
 {
     if ($commit_hash === null) {
         return array();
@@ -131,7 +136,7 @@ function files_at_commit($conn, $repo_id, $commit_hash)
 
 define('STAGE_MAX_BYTES', 6 * 1024 * 1024);
 
-function stage_get($repo_id, $branch)
+function stage_get(int $repo_id, string $branch)
 {
     if (isset($_SESSION['stage'][$repo_id][$branch])) {
         return $_SESSION['stage'][$repo_id][$branch];
@@ -139,23 +144,23 @@ function stage_get($repo_id, $branch)
     return null;
 }
 
-function stage_save($repo_id, $branch, $stage)
+function stage_save(int $repo_id, string $branch, array $stage)
 {
     $_SESSION['stage'][$repo_id][$branch] = $stage;
 }
 
-function stage_clear($repo_id, $branch)
+function stage_clear(int $repo_id, string $branch)
 {
     unset($_SESSION['stage'][$repo_id][$branch]);
 }
 
 /** Start a staging area for a branch (remembers which commit the user started from). */
-function stage_new($conn, $repo_id, $branch)
+function stage_new(mysqli $conn, int $repo_id, string $branch)
 {
     return array('base' => get_ref($conn, $repo_id, $branch), 'sync' => false, 'sync_prefix' => '', 'items' => array());
 }
 
-function stage_bytes($stage)
+function stage_bytes(array $stage)
 {
     $total = 0;
     foreach ($stage['items'] as $item) {
@@ -170,7 +175,7 @@ function stage_bytes($stage)
  * Compare staged files with the files of the base commit.
  * Returns array(changes, unchanged_count). Each change: path, status, old, new, content.
  */
-function build_changes($base_flat, $stage)
+function build_changes(array $base_flat, array $stage)
 {
     $changes = array();
     $unchanged = 0;
@@ -215,10 +220,17 @@ function build_changes($base_flat, $stage)
 /* ---------- diff entries for the screen ---------- */
 
 /** Build one file entry (with folded line operations) for the diff view. */
-function make_file_diff($path, $status, $old_content, $new_content)
+function make_file_diff(string $path, string $status, ?string $old_content, ?string $new_content)
 {
-    $entry = array('path' => $path, 'status' => $status, 'binary' => false, 'big' => false,
-        'ops' => array(), 'added' => 0, 'removed' => 0);
+    $entry = array(
+        'path' => $path,
+        'status' => $status,
+        'binary' => false,
+        'big' => false,
+        'ops' => array(),
+        'added' => 0,
+        'removed' => 0
+    );
     $old = ($old_content === null) ? '' : $old_content;
     $new = ($new_content === null) ? '' : $new_content;
 
@@ -239,7 +251,7 @@ function make_file_diff($path, $status, $old_content, $new_content)
 }
 
 /** Differences between two commits (either may be null = empty project). */
-function diff_commits($conn, $repo_id, $hash_a, $hash_b)
+function diff_commits(mysqli $conn, int $repo_id, ?string $hash_a, ?string $hash_b)
 {
     $ta = null;
     $tb = null;
@@ -274,7 +286,7 @@ function diff_commits($conn, $repo_id, $hash_a, $hash_b)
  * Commit the selected staged changes to a branch.
  * Returns the new commit hash. Throws UserError with a readable message.
  */
-function do_commit($conn, $repo, $user_id, $branch, $stage, $selected, $message)
+function do_commit(mysqli $conn, array $repo, int $user_id, string $branch, array $stage, array $selected, string $message)
 {
     $repo_id = (int)$repo['id'];
     $message = trim($message);
@@ -343,7 +355,7 @@ function do_commit($conn, $repo, $user_id, $branch, $stage, $selected, $message)
 
 /* ---------- branches ---------- */
 
-function create_branch($conn, $repo_id, $name, $from_hash)
+function create_branch(mysqli $conn, int $repo_id, string $name, ?string $from_hash)
 {
     if (!valid_branch_name($name)) {
         throw new UserError('Branch names use letters, numbers, dots, dashes, underscores and slashes.');
@@ -357,7 +369,7 @@ function create_branch($conn, $repo_id, $name, $from_hash)
     set_ref($conn, $repo_id, $name, $from_hash);   // a branch is just one row
 }
 
-function remove_branch($conn, $repo, $name)
+function remove_branch(mysqli $conn, array $repo, string $name)
 {
     if ($name === $repo['default_branch']) {
         throw new UserError('The default branch cannot be deleted.');
@@ -373,7 +385,7 @@ function remove_branch($conn, $repo, $name)
  * Work out the result of merging $head_s (source) into $head_t (target).
  * Returns array(files => clean result map, conflicts => path => text with markers, notices => list).
  */
-function compute_merge($conn, $repo_id, $head_t, $head_s, $target_name, $source_name)
+function compute_merge(mysqli $conn, int $repo_id, string $head_t, string $head_s, string $target_name, string $source_name)
 {
     $parents = parent_map($conn, $repo_id);
     $base_hash = merge_base($parents, $head_t, $head_s);
@@ -433,7 +445,7 @@ function compute_merge($conn, $repo_id, $head_t, $head_s, $target_name, $source_
  * $resolved is null on the first try, or path => resolved text after the user fixed conflicts.
  * Returns array('status' => up_to_date | fast_forward | merged | conflict, ...).
  */
-function merge_branches($conn, $repo, $user_id, $source, $target, $resolved, $expect_t, $expect_s)
+function merge_branches(mysqli $conn, array $repo, int $user_id, string $source, string $target, ?array $resolved, ?string $expect_t, ?string $expect_s)
 {
     $repo_id = (int)$repo['id'];
     if ($source === $target) {
@@ -472,8 +484,13 @@ function merge_branches($conn, $repo, $user_id, $source, $target, $resolved, $ex
         if (count($m['conflicts']) > 0) {
             if ($resolved === null) {
                 $conn->rollback();
-                return array('status' => 'conflict', 'conflicts' => $m['conflicts'], 'notices' => $m['notices'],
-                    'head_t' => $head_t, 'head_s' => $head_s);
+                return array(
+                    'status' => 'conflict',
+                    'conflicts' => $m['conflicts'],
+                    'notices' => $m['notices'],
+                    'head_t' => $head_t,
+                    'head_s' => $head_s
+                );
             }
             foreach ($m['conflicts'] as $path => $text) {
                 if (!isset($resolved[$path])) {
