@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS users (
   created_at    TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
---repos
+-- repos
 
 CREATE TABLE IF NOT EXISTS repos (
   id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS repos (
   FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
---blobs
+-- blobs
 
 CREATE TABLE IF NOT EXISTS blobs (
   repo_id INT UNSIGNED NOT NULL,
@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS blobs (
   FOREIGN KEY (repo_id) REFERENCES repos(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
---trees
+-- trees
 
 CREATE TABLE IF NOT EXISTS trees (
   repo_id INT UNSIGNED NOT NULL,
@@ -62,7 +62,7 @@ CREATE TABLE IF NOT EXISTS tree_entries (
   FOREIGN KEY (repo_id, tree_hash) REFERENCES trees(repo_id, hash) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
---commits
+-- commits
 
 CREATE TABLE IF NOT EXISTS commits (
   repo_id    INT UNSIGNED NOT NULL,

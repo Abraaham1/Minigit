@@ -1,5 +1,4 @@
 <?php
-// Opens the HTML page. Set $pageTitle and optionally $bodyClass before including.
 require_once __DIR__ . '/auth.php';
 $pageTitle = isset($pageTitle) ? $pageTitle : APP_NAME;
 $bodyClass = isset($bodyClass) ? $bodyClass : '';
@@ -11,7 +10,6 @@ $bodyClass = isset($bodyClass) ? $bodyClass : '';
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><?= e($pageTitle) ?> - <?= e(APP_NAME) ?></title>
   <script>
-    // Apply the saved theme before the page paints, so there is no light flash. Dark is the default.
     (function () {
       var t = 'dark';
       try { t = localStorage.getItem('minigit-theme') || 'dark'; } catch (e) {}

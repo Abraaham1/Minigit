@@ -1,13 +1,11 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 
-// Logout only works as a POST with a valid CSRF token (the button in the header),
-// so another website cannot log a user out by loading this URL.
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !csrf_valid()) {
     redirect(is_logged_in() ? 'home.php' : 'login.php');
 }
 
-$_SESSION = [];   // clear the data held in this request
+$_SESSION = [];   
 
 // Delete the session cookie in the browser
 if (ini_get('session.use_cookies')) {

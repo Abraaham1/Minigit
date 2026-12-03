@@ -1,4 +1,4 @@
-<?php // Decorative left panel shared by the login and signup pages (static content only). ?>
+<?php ?>
 <section class="auth-side" aria-hidden="true">
   <div class="auth-side-inner">
     <p class="auth-brand"><?= e(APP_NAME) ?></p>
