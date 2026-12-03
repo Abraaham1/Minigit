@@ -1,5 +1,3 @@
-// Dark / light mode toggle. The saved choice is applied before paint by a small
-// script in includes/header.php; this part handles the button clicks.
 (function () {
   var KEY = 'minigit-theme';
   var root = document.documentElement;

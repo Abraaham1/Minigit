@@ -1,10 +1,3 @@
-/* =====================================================================
-   MiniGit stylesheet
-   Dark by default, with a light theme. The theme is chosen by the
-   data-theme attribute on <html> (set by the toggle button and saved in
-   localStorage). All colors live in the variables right below.
-   ===================================================================== */
-
 /* ---------- theme variables ---------- */
 :root,
 :root[data-theme="dark"] {
